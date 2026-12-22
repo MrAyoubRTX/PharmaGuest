@@ -1,0 +1,974 @@
+/* Composants réutilisables. Une classe = un rôle visuel. */
+
+/* ---------- Boutons ---------- */
+.bouton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--esp-2);
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--bordure-forte);
+  border-radius: var(--rayon);
+  background: var(--surface);
+  color: var(--texte);
+  font-size: var(--taille-m);
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background var(--transition), border-color var(--transition), color var(--transition), transform var(--transition);
+}
+
+.bouton:hover {
+  background: var(--survol);
+  color: var(--texte);
+}
+
+.bouton:active {
+  transform: scale(0.98);
+}
+
+.bouton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Icône dans un bouton : taille fixe, alignée sur le texte */
+.bouton svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.bouton-primaire {
+  background: var(--primaire);
+  border-color: var(--primaire);
+  color: #fff;
+}
+
+.bouton-primaire:hover {
+  background: var(--primaire-fonce);
+  border-color: var(--primaire-fonce);
+  color: #fff;
+}
+
+.bouton-danger {
+  color: var(--danger);
+}
+
+.bouton-danger:hover {
+  background: var(--danger-fond);
+  color: var(--danger);
+}
+
+.bouton-danger-plein {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+}
+
+.bouton-danger-plein:hover {
+  background: var(--danger-fonce);
+  border-color: var(--danger-fonce);
+  color: #fff;
+}
+
+.bouton-discret {
+  border-color: transparent;
+  background: transparent;
+  color: var(--texte-secondaire);
+}
+
+.bouton-discret:hover {
+  background: var(--survol);
+  color: var(--texte);
+}
+
+.bouton-petit {
+  height: 30px;
+  padding: 0 10px;
+  font-size: var(--taille-s);
+}
+
+.lien-bouton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primaire);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: color var(--transition);
+}
+
+.lien-bouton:hover {
+  color: var(--primaire-fonce);
+  text-decoration: underline;
+}
+
+/* ---------- Panneaux (cartes) ---------- */
+.panneau {
+  background: var(--surface);
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon-l);
+  box-shadow: var(--ombre-carte);
+  animation: apparaitre var(--transition-lente) backwards;
+}
+
+.panneau-entete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-3);
+  padding: 14px var(--esp-5);
+  border-bottom: 1px solid var(--bordure);
+}
+
+.panneau-entete p {
+  font-size: var(--taille-s);
+  color: var(--texte-secondaire);
+}
+
+.panneau-corps {
+  padding: var(--esp-5);
+}
+
+.panneau-pied {
+  padding: var(--esp-3) var(--esp-5);
+  border-top: 1px solid var(--bordure);
+  background: var(--surface-douce);
+  border-radius: 0 0 var(--rayon-l) var(--rayon-l);
+}
+
+/* ---------- Formulaires ---------- */
+.formulaire {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+}
+
+.ligne-champs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--esp-4);
+}
+
+.champ {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.champ-libelle {
+  font-size: var(--taille-s);
+  font-weight: 500;
+}
+
+.champ-obligatoire {
+  color: var(--danger);
+  margin-left: 2px;
+}
+
+.champ-saisie {
+  width: 100%;
+  height: 38px;
+  padding: 0 var(--esp-3);
+  border: 1px solid var(--bordure-forte);
+  border-radius: var(--rayon);
+  background: var(--surface);
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+
+textarea.champ-saisie {
+  height: auto;
+  min-height: 88px;
+  padding: var(--esp-2) var(--esp-3);
+  resize: vertical;
+}
+
+.champ-saisie:hover {
+  border-color: var(--texte-discret);
+}
+
+/* Focus : bordure verte et halo léger */
+.champ-saisie:focus {
+  border-color: var(--primaire);
+  box-shadow: 0 0 0 3px var(--primaire-clair);
+  outline: none;
+}
+
+.champ-saisie:disabled {
+  background: var(--surface-douce);
+  color: var(--texte-discret);
+}
+
+.champ-saisie[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.champ-aide {
+  font-size: var(--taille-xs);
+  color: var(--texte-discret);
+}
+
+.champ-erreur {
+  font-size: var(--taille-xs);
+  color: var(--danger);
+}
+
+.case {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
+  font-size: var(--taille-m);
+  cursor: pointer;
+}
+
+.case input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--primaire);
+}
+
+.formulaire-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--esp-2);
+  padding-top: var(--esp-2);
+}
+
+/* ---------- Barre de filtres ---------- */
+.filtres {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2);
+  padding: var(--esp-3) var(--esp-5);
+  border-bottom: 1px solid var(--bordure);
+}
+
+.filtres .champ-saisie {
+  width: auto;
+  min-width: 160px;
+  height: 34px;
+}
+
+.filtres .recherche {
+  flex: 1;
+  min-width: 220px;
+  max-width: 360px;
+}
+
+/* Onglets de statut : contrôle segmenté */
+.onglets {
+  display: inline-flex;
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 3px;
+  border-radius: var(--rayon);
+  background: var(--survol);
+}
+
+.onglet {
+  flex-shrink: 0;
+  white-space: nowrap;
+  height: 28px;
+  padding: 0 var(--esp-3);
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--texte-secondaire);
+  font-size: var(--taille-s);
+  cursor: pointer;
+  transition: background var(--transition), color var(--transition), box-shadow var(--transition);
+}
+
+.onglet:hover {
+  color: var(--texte);
+}
+
+.onglet.actif {
+  background: var(--surface);
+  color: var(--texte);
+  font-weight: 500;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+/* ---------- Tableaux ---------- */
+.tableau-conteneur {
+  position: relative; /* contient les libellés .sr-only (position absolue) */
+  overflow-x: auto;
+}
+
+.tableau {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--taille-m);
+}
+
+/* En-têtes et cellules ont le même espacement horizontal : le texte reste aligné. */
+.tableau th,
+.tableau td {
+  padding-left: var(--esp-4);
+  padding-right: var(--esp-4);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.tableau th {
+  padding-top: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--bordure);
+  background: var(--surface-douce);
+  color: var(--texte-secondaire);
+  font-size: var(--taille-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.tableau td {
+  padding-top: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--bordure);
+}
+
+/* Première et dernière colonnes : marge égale à celle du panneau */
+.tableau th:first-child,
+.tableau td:first-child {
+  padding-left: var(--esp-5);
+}
+
+.tableau th:last-child,
+.tableau td:last-child {
+  padding-right: var(--esp-5);
+}
+
+/* Colonnes de nombres et de montants : alignées à droite, en-tête compris */
+.tableau .nombre {
+  text-align: right;
+}
+
+.tableau tr:last-child td {
+  border-bottom: 0;
+}
+
+.tableau tbody tr {
+  transition: background var(--transition);
+}
+
+.tableau tbody tr:hover {
+  background: var(--surface-douce);
+}
+
+.tableau .ligne-cliquable {
+  cursor: pointer;
+}
+
+/* Colonne d'actions : largeur ajustée au contenu, boutons à droite */
+.tableau .cellule-actions {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.cellule-actions .bouton + .bouton {
+  margin-left: var(--esp-1);
+}
+
+.cellule-principale {
+  font-weight: 500;
+}
+
+.cellule-secondaire {
+  display: block;
+  font-size: var(--taille-xs);
+  color: var(--texte-secondaire);
+}
+
+/* ---------- Badges de statut ---------- */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: var(--taille-xs);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.badge::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.badge-neutre {
+  background: var(--survol);
+  color: var(--texte-secondaire);
+}
+
+.badge-succes {
+  background: var(--succes-fond);
+  color: var(--succes);
+}
+
+.badge-alerte {
+  background: var(--alerte-fond);
+  color: var(--alerte);
+}
+
+.badge-danger {
+  background: var(--danger-fond);
+  color: var(--danger);
+}
+
+.badge-info {
+  background: var(--info-fond);
+  color: var(--info);
+}
+
+.badge-primaire {
+  background: var(--primaire-clair);
+  color: var(--primaire-fonce);
+}
+
+/* Étiquette sans pastille (type de produit, rôle…) */
+.etiquette {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px solid var(--bordure);
+  border-radius: 6px;
+  font-size: var(--taille-xs);
+  color: var(--texte-secondaire);
+  white-space: nowrap;
+}
+
+/* ---------- Alertes et notifications ---------- */
+.alerte {
+  padding: var(--esp-3) var(--esp-4);
+  border: 1px solid transparent;
+  border-radius: var(--rayon);
+  font-size: var(--taille-m);
+  animation: fondu var(--transition-lente) backwards;
+}
+
+.alerte-erreur {
+  background: var(--danger-fond);
+  border-color: #f6cdc9;
+  color: var(--danger);
+}
+
+.alerte-succes {
+  background: var(--succes-fond);
+  border-color: #c9e7d6;
+  color: var(--succes);
+}
+
+.alerte-avertissement {
+  background: var(--alerte-fond);
+  border-color: #f2ddb4;
+  color: var(--alerte);
+}
+
+.alerte-info {
+  background: var(--info-fond);
+  border-color: #d6e2ee;
+  color: var(--info);
+}
+
+.notifications {
+  position: fixed;
+  z-index: 60;
+  right: var(--esp-6);
+  bottom: var(--esp-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  max-width: 380px;
+}
+
+.notification {
+  padding: var(--esp-3) var(--esp-4);
+  border: 1px solid var(--bordure);
+  border-left: 3px solid var(--succes);
+  border-radius: var(--rayon);
+  background: var(--surface);
+  box-shadow: var(--ombre-l);
+  font-size: var(--taille-m);
+  animation: apparaitre var(--transition-lente) backwards;
+}
+
+.notification-erreur {
+  border-left-color: var(--danger);
+}
+
+/* ---------- Fenêtres modales ---------- */
+.voile {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 10vh var(--esp-4) var(--esp-4);
+  background: rgba(0, 0, 0, 0.3);
+  overflow-y: auto;
+  animation: fondu var(--transition) backwards;
+}
+
+.modale {
+  width: 100%;
+  max-width: 520px;
+  background: var(--surface);
+  border-radius: var(--rayon-xl);
+  box-shadow: var(--ombre-l);
+  animation: ouvrir-modale var(--transition-lente) backwards;
+}
+
+@keyframes ouvrir-modale {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.modale-large {
+  max-width: 720px;
+}
+
+.modale-entete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--esp-4) var(--esp-6);
+  border-bottom: 1px solid var(--bordure);
+}
+
+.modale-corps {
+  padding: var(--esp-6);
+}
+
+.modale-corps p + p {
+  margin-top: var(--esp-2);
+}
+
+.modale-pied {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--esp-2);
+  padding: var(--esp-4) var(--esp-6);
+  border-top: 1px solid var(--bordure);
+}
+
+.fermer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--survol);
+  color: var(--texte-secondaire);
+  cursor: pointer;
+  transition: background var(--transition), color var(--transition);
+}
+
+.fermer:hover {
+  background: var(--bordure);
+  color: var(--texte);
+}
+
+.fermer svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* ---------- Boîte de confirmation ---------- */
+.confirmation {
+  display: flex;
+  gap: var(--esp-4);
+}
+
+/* Pastille d'icône : verte par défaut, rouge pour une action destructive */
+.confirmation-icone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--primaire-clair);
+  color: var(--primaire);
+}
+
+.confirmation-icone svg {
+  width: 20px;
+  height: 20px;
+}
+
+.confirmation-danger .confirmation-icone {
+  background: var(--danger-fond);
+  color: var(--danger);
+}
+
+.confirmation-texte {
+  flex: 1;
+  padding-top: 2px;
+}
+
+.confirmation-texte p + p {
+  margin-top: var(--esp-2);
+}
+
+/* ---------- Fiche (paires libellé / valeur) ---------- */
+.fiche {
+  display: grid;
+  grid-template-columns: 160px 1fr;
+  gap: 10px var(--esp-4);
+  margin: 0;
+}
+
+.fiche dt {
+  color: var(--texte-secondaire);
+  font-size: var(--taille-s);
+}
+
+.fiche dd {
+  margin: 0;
+}
+
+/* ---------- Indicateurs compacts ---------- */
+.indicateurs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  background: var(--surface);
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon-l);
+  box-shadow: var(--ombre-carte);
+}
+
+.indicateur {
+  padding: var(--esp-3) var(--esp-4);
+  border-right: 1px solid var(--bordure);
+}
+
+.indicateur:last-child {
+  border-right: 0;
+}
+
+.indicateur-libelle {
+  font-size: var(--taille-s);
+  color: var(--texte-secondaire);
+}
+
+.indicateur-valeur {
+  margin-top: 2px;
+  font-size: var(--taille-xl);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.indicateur-alerte .indicateur-valeur {
+  color: var(--alerte);
+}
+
+.indicateur-danger .indicateur-valeur {
+  color: var(--danger);
+}
+
+/* ---------- Cartes statistiques (tableau de bord) ---------- */
+.cartes-stat {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--esp-4);
+}
+
+.carte-stat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-1);
+  padding: var(--esp-4) var(--esp-5);
+  background: var(--surface);
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon-l);
+  box-shadow: var(--ombre-carte);
+  animation: apparaitre var(--transition-lente) backwards;
+}
+
+.carte-stat-entete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-2);
+  color: var(--texte-secondaire);
+  font-size: var(--taille-s);
+}
+
+.carte-stat-icone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--rayon);
+  background: var(--survol);
+  color: var(--texte-secondaire);
+}
+
+.carte-stat-icone svg {
+  width: 16px;
+  height: 16px;
+}
+
+.carte-stat-valeur {
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.carte-stat-complement {
+  font-size: var(--taille-xs);
+  color: var(--texte-discret);
+}
+
+/* ---------- Listes simples ---------- */
+.liste {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.liste li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-3);
+  padding: 12px var(--esp-5);
+  border-bottom: 1px solid var(--bordure);
+  transition: background var(--transition);
+}
+
+.liste li:hover {
+  background: var(--surface-douce);
+}
+
+.liste li:last-child {
+  border-bottom: 0;
+}
+
+/* ---------- États : chargement, vide, erreur, pagination ---------- */
+.etat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--esp-1);
+  padding: var(--esp-8) var(--esp-4);
+  text-align: center;
+  color: var(--texte-secondaire);
+  animation: fondu var(--transition-lente) backwards;
+}
+
+.etat-icone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: var(--esp-2);
+  border-radius: 50%;
+  background: var(--survol);
+  color: var(--texte-discret);
+}
+
+.etat-icone svg {
+  width: 20px;
+  height: 20px;
+}
+
+.etat-erreur .etat-icone {
+  background: var(--danger-fond);
+  color: var(--danger);
+}
+
+.etat-titre {
+  color: var(--texte);
+  font-weight: 500;
+}
+
+.etat .bouton {
+  margin-top: var(--esp-3);
+}
+
+.chargeur {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--bordure-forte);
+  border-top-color: var(--primaire);
+  border-radius: 50%;
+  vertical-align: middle;
+  animation: tourner 0.8s linear infinite;
+}
+
+@keyframes tourner {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-3);
+  padding: var(--esp-3) var(--esp-5);
+  border-top: 1px solid var(--bordure);
+  font-size: var(--taille-s);
+  color: var(--texte-secondaire);
+}
+
+.pagination-boutons {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
+}
+
+/* ---------- Écrans étroits ---------- */
+@media (max-width: 720px) {
+  .ligne-champs {
+    grid-template-columns: 1fr;
+  }
+
+  .fiche {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .fiche dd {
+    margin-bottom: var(--esp-2);
+  }
+
+  .notifications {
+    left: var(--esp-4);
+    right: var(--esp-4);
+  }
+
+  .panneau-entete,
+  .filtres {
+    padding-left: var(--esp-4);
+    padding-right: var(--esp-4);
+  }
+
+  .tableau th:first-child,
+  .tableau td:first-child {
+    padding-left: var(--esp-4);
+  }
+
+  .tableau th:last-child,
+  .tableau td:last-child {
+    padding-right: var(--esp-4);
+  }
+
+  .modale-entete,
+  .modale-corps,
+  .modale-pied {
+    padding-left: var(--esp-4);
+    padding-right: var(--esp-4);
+  }
+}
+
+/* ---------- Recherche de produit ou de client ---------- */
+.recherche-zone {
+  position: relative;
+}
+
+.recherche-resultats {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 280px;
+  margin: 0;
+  padding: var(--esp-1);
+  list-style: none;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+  box-shadow: var(--ombre-l);
+  animation: fondu var(--transition) backwards;
+}
+
+.recherche-resultats button {
+  display: block;
+  width: 100%;
+  padding: 7px var(--esp-2);
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.recherche-resultats button:hover {
+  background: var(--survol);
+}
+
+.recherche-info {
+  padding: 6px var(--esp-2);
+  color: var(--texte-secondaire);
+  font-size: var(--taille-s);
+}
+
+.choix-produit {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-3);
+  min-height: 38px;
+  padding: 6px var(--esp-3);
+  border: 1px solid var(--primaire-bordure);
+  border-radius: var(--rayon);
+  background: var(--primaire-clair);
+}
+
+/* ---------- Petits utilitaires d'espacement ---------- */
+.mt-2 {
+  margin-top: var(--esp-2);
+}
+
+.mt-4 {
+  margin-top: var(--esp-4);
+}
+
+.choix-type {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-4);
+}
+
+/* Titre de section avec lien à droite (dans une fenêtre ou un panneau) */
+.entete-section {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--esp-3);
+}

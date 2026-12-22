@@ -1,0 +1,704 @@
+# MASTER PROMPT — Backend Laravel de PharmaGest (API REST)
+
+Ordre du projet : 1) le backend Laravel (ce document), 2) ensuite seulement le frontend React.
+Le frontend ne commence que lorsque l'ÉTAPE 17 est validée.
+
+Mode d'emploi
+1. Colle le BLOC 0 (contexte) une seule fois, avec le fichier `PharmaGest_MPD.sql` en pièce jointe.
+2. Colle ensuite les étapes UNE PAR UNE. Chaque étape contient : objectif, travail à faire,
+   TESTS (avec le résultat attendu) et CRITÈRE DE PASSAGE.
+3. RÈGLE DE PASSAGE (obligatoire, pour toutes les étapes) : l'assistant ne passe à l'étape suivante
+   que si TOUS les tests de l'étape sont verts ET que `php artisan test` (tous les tests des
+   étapes précédentes) est vert. Sinon il corrige et relance, sans avancer.
+4. À la fin de chaque étape, l'assistant donne le RAPPORT D'ÉTAPE (voir BLOC 0), avec la sortie
+   réelle de `php artisan test`, puis s'arrête et attend « OK étape suivante ».
+
+==================================================================================
+## BLOC 0 — CONTEXTE (à coller une seule fois, au début)
+==================================================================================
+Tu es un développeur Laravel senior. Tu construis UNIQUEMENT le backend (API REST JSON) de
+PharmaGest, un système d'information de pharmacie (projet de classe, Merise/2). Un frontend
+React sera développé APRÈS, séparément ; il appellera cette API. Aucune vue Blade, aucun HTML.
+
+STACK
+- Laravel (dernière version stable), PHP 8.2+, MySQL 8.0.16 ou plus (obligatoire : les contraintes
+  CHECK et les déclencheurs en dépendent), Laravel Sanctum (jeton Bearer), PHPUnit ou Pest.
+- API versionnée : toutes les routes sont sous `/api/v1`.
+- Messages, erreurs et commentaires en français. Code simple et lisible, comme pour un TP.
+
+BASE DE DONNÉES
+- La base `pharmagest` EXISTE DÉJÀ (importée avec phpMyAdmin depuis `PharmaGest_MPD.sql`).
+  Une seconde base identique `pharmagest_test` sert aux tests (même script importé).
+- Ne crée AUCUNE migration de tables métier et n'exécute pas `migrate` sauf celui, autorisé à
+  l'étape 1, qui crée uniquement `personal_access_tokens` (Sanctum).
+- Tests : utilise le trait `DatabaseTransactions` (jamais `RefreshDatabase`, qui toucherait au schéma).
+
+LES TABLES ET COLONNES (noms exacts, snake_case, ne rien renommer)
+- personnel (PK cin chaîne) : cin, nom_personnel, prenom_personnel, date_naissance, ville,
+  adresse_personnel, tel_personnel, email_personnel, mot_de_passe, date_creation, actif,
+  role(ADMINISTRATEUR|PHARMACIEN|PREPARATEUR|GESTIONNAIRE).
+- Sous-types (PK = FK cin) : administrateur(date_nomination), pharmacien(numero_inscription_ordre),
+  preparateur(numero_diplome), gestionnaire_stock(depot_affecte).
+- client : id_client, nom_client, prenom_client, tel_client, email_client, adresse_client.
+- ordonnance : id_ordonnance, medecin_prescripteur, date_ordonnance,
+  statut_ordonnance(EN_ATTENTE|ACCEPTEE|REFUSEE), id_client, cin_pharmacien.
+- commande : id_commande, date_commande, statut_commande(EN_ATTENTE|VALIDEE|PREPAREE|REMISE|ANNULEE),
+  montant_commande, id_client, cin_pharmacien, id_ordonnance, date_remise, cin_pharmacien_remise.
+- ligne_commande (PK composée id_commande+id_produit) : qte_vendue, prix_unitaire.
+- preparer (PK composée id_commande+id_produit) : cin_preparateur, date_preparation.
+- facture : id_facture, numero_facture, date_emission, montant_ht, tva, montant_ttc,
+  statut_facture(EN_ATTENTE|PAYEE|ANNULEE), mode_paiement(ESPECES|CARTE|CHEQUE), id_commande.
+- categorie : id_categorie, libelle, description.
+- produit : id_produit, nom_commercial, type_produit(MEDICAMENT|PARAPHARMACIE), forme, dosage,
+  prix_achat, prix_vente, seuil_alerte, ordonnance_obligatoire, id_categorie.
+- fournisseur : id_fournisseur, raison_sociale, contact, tel_fournisseur, email_fournisseur,
+  adresse_fournisseur.
+- commande_fournisseur : id_cmd_fourn, date_cmd_fourn, date_livraison_prevue,
+  statut_cmd_fourn(EN_COURS|LIVREE|ANNULEE), montant_cmd_fourn, qte_commandee, id_fournisseur,
+  id_produit, cin_gestionnaire.
+- lot_stock : id_lot, numero_lot, date_reception, date_peremption, qte_initiale, qte_actuelle,
+  id_produit, cin_gestionnaire, id_cmd_fourn.
+- mouvement_stock : id_mouvement, type_mouvement(ENTREE|SORTIE), qte_mouvement, date_mouvement,
+  motif, id_lot, cin_gestionnaire, id_commande.
+- Vue : v_stock_faible (id_produit, nom_commercial, seuil_alerte, stock_disponible).
+
+LA LOGIQUE MÉTIER CRITIQUE EST DANS LES DÉCLENCHEURS DE LA BASE : NE LA REFAIS PAS EN PHP.
+1. Cycle d'une commande : EN_ATTENTE → VALIDEE → PREPAREE → REMISE ; ANNULEE seulement depuis
+   EN_ATTENTE. La vente se fait au comptoir : une commande validée ne s'annule plus.
+2. Validation = UPDATE statut 'VALIDEE' + `cin_pharmacien`. La base exige au moins une ligne,
+   calcule le montant, vérifie l'ordonnance et sort le stock (lot qui périme le plus tôt, lots
+   périmés ignorés). Ne jamais insérer de mouvement de vente depuis PHP.
+3. Ordonnance : obligatoire (acceptée, au nom du client) si au moins un produit a
+   `ordonnance_obligatoire` = 1 ; usage unique ; périmée après 3 mois.
+4. Préparation : INSERT dans `preparer` seulement si la commande est VALIDEE ; la base passe la
+   commande à PREPAREE quand tout est préparé (ne jamais l'écrire depuis PHP).
+5. Facture : `montant_ht` = `montant_commande` ; `tva` = 20 % des lignes dont le produit est
+   PARAPHARMACIE (0 % pour MEDICAMENT), arrondie à 2 décimales ; `montant_ttc` = HT + TVA.
+   Facture PAYEE => `mode_paiement` obligatoire. Les montants ne se modifient plus.
+6. Remise : UPDATE statut 'REMISE' + `cin_pharmacien_remise`, seulement depuis PREPAREE et si
+   la facture est PAYEE. La base met `date_remise`.
+7. Réception d'un lot : INSERT dans `lot_stock` (avec `id_cmd_fourn`) ; la base crée le mouvement
+   ENTREE et passe la commande fournisseur à LIVREE (un seul lot par commande fournisseur).
+   `qte_actuelle` ne s'écrit jamais depuis PHP. Les mouvements ne se modifient ni ne se suppriment.
+8. Personnel : INSERT dans `personnel` => la base crée la ligne du sous-type (ensuite UPDATE du
+   sous-type, jamais INSERT). Le rôle ne change jamais. On désactive (`actif`=0), on ne supprime
+   pas. Il reste toujours au moins un administrateur actif.
+9. Les CIN (pharmacien, préparateur, gestionnaire) viennent TOUJOURS de l'utilisateur
+   authentifié, jamais du corps de la requête.
+
+RÔLES : ADMINISTRATEUR (comptes de tout le personnel, mêmes droits pour tous), PHARMACIEN
+(clients, ordonnances, commandes, validation, factures, remise, lecture du catalogue),
+PREPARATEUR (consultation des commandes, préparations), GESTIONNAIRE (catégories, produits,
+fournisseurs, commandes fournisseurs, lots, mouvements).
+
+STRUCTURE DU PROJET (à respecter à la lettre ; crée les dossiers et fichiers à l'étape où ils servent)
+Le dépôt contient : `backend/` (Laravel, ce document), `database/PharmaGest_MPD.sql`, `docs/`, et plus
+tard `frontend/` (React, hors de ce document). Tout ce qui suit est dans `backend/`.
+```
+app/
+  Http/
+    Controllers/Api/   AuthController, MonCompteController, PersonnelController, CategorieController,
+                       ProduitController, FournisseurController, CommandeFournisseurController,
+                       LotController, MouvementController, StockFaibleController, ClientController,
+                       OrdonnanceController, CommandeController, LigneCommandeController,
+                       PreparationController, FactureController
+    Middleware/        CheckRole (alias role), CompteActif (alias compte.actif), SecurityHeaders
+    Requests/          Auth/ Compte/ Personnel/ Catalogue/ Stock/ Vente/  (un FormRequest par action)
+    Resources/         une Resource par modèle (PersonnelResource, ProduitResource, CommandeResource,
+                       FactureResource, ...)
+  Models/              Personnel, Administrateur, Pharmacien, Preparateur, GestionnaireStock, Client,
+                       Ordonnance, Commande, Facture, Categorie, Produit, Fournisseur,
+                       CommandeFournisseur, LotStock, MouvementStock
+                       (pas de modèle pour ligne_commande ni preparer)
+  Services/            VenteService, PreparationService, FactureService, CatalogueCache
+  Traits/              ApiResponse
+  Providers/           AppServiceProvider
+bootstrap/app.php      préfixe api/v1, alias de middleware, gestion des exceptions
+config/                cors.php, sanctum.php, cache.php (pilote file), logging.php (canal metier)
+database/
+  migrations/          UNIQUEMENT personal_access_tokens
+  seeders/             DatabaseSeeder, PersonnelSeeder, CatalogueSeeder, StockSeeder, VenteSeeder
+  sql/PharmaGest_MPD.sql   (copie de référence)
+routes/api.php         toutes les routes /api/v1, groupées par rôle
+tests/                 TestCase.php, Concerns/CreeDonnees.php, Feature/Etape01...Etape17 (un fichier par étape)
+docs/                  API.md, PharmaGest.postman_collection.json
+.env, .env.example, .env.testing   (.env n'est jamais versionné)
+```
+RÈGLES D'EMPLACEMENT
+- Contrôleur : reçoit la requête, appelle un service ou un modèle, renvoie une Resource. Aucune
+  validation ni calcul métier dedans.
+- FormRequest : toute la validation. Resource : la forme exacte du JSON, aucune logique.
+- Service : les opérations en plusieurs étapes (transactions, `lockForUpdate`, `DB::table` sur
+  `ligne_commande` et `preparer`). Jamais une règle déjà portée par un déclencheur.
+- `routes/api.php` : uniquement des groupes (`auth:sanctum`, `compte.actif`, puis un sous-groupe par
+  rôle) et des routes ; aucun code métier.
+- Un fichier de test par étape, nommé EtapeNNNomTest.php.
+
+CONVENTIONS COMMUNES
+- Validation uniquement dans des FormRequest ; sorties JSON uniquement via des API Resources.
+- Format unique : succès `{ "message": "...", "data": ... }` ; erreur
+  `{ "message": "...", "errors": {...} }`. Codes : 200, 201, 401 (non authentifié ou identifiants
+  faux), 403 (rôle ou compte désactivé), 404, 422 (validation ou refus de la base), 429.
+- Listes : pagination de 15 par défaut (`?page=`), réponses avec `data` et `meta`.
+
+RAPPORT D'ÉTAPE (à fournir à la fin de CHAQUE étape)
+1. Liste des fichiers créés ou modifiés.
+2. Tableau : N° du test | Description | Résultat (OK/KO) | Preuve (code HTTP ou extrait).
+3. La sortie RÉELLE et complète de `php artisan test`.
+4. Phrase finale : « ÉTAPE n VALIDÉE : tous les tests passent » ou la liste des KO.
+Ne jamais écrire « ça marche » sans avoir exécuté les tests. S'arrêter ensuite et attendre.
+
+Réponds « Contexte reçu » et attends l'ÉTAPE 1.
+
+==================================================================================
+## ÉTAPE 1 — Installation, configuration et socle de test
+==================================================================================
+Objectif : un projet Laravel qui démarre, se connecte à la base existante et sait être testé.
+
+À faire
+1. Crée le projet Laravel ; installe Sanctum (`php artisan install:api`).
+2. Dans `bootstrap/app.php`, fixe le préfixe de l'API à `api/v1`.
+3. `.env` : APP_LOCALE=fr, DB_CONNECTION=mysql, DB_DATABASE=pharmagest (+ hôte, utilisateur,
+   mot de passe), SESSION_DRIVER=file, CACHE_STORE=file, QUEUE_CONNECTION=sync,
+   FRONTEND_URL=http://localhost:5173.
+   `.env.testing` : identique mais DB_DATABASE=pharmagest_test, APP_ENV=testing.
+4. Supprime les migrations par défaut (users, cache, jobs). Garde uniquement celle de
+   `personal_access_tokens`, puis `php artisan migrate` (cette table seulement).
+5. `config/cors.php` : autorise FRONTEND_URL, méthodes GET/POST/PUT/PATCH/DELETE/OPTIONS, en-têtes
+   Authorization, Content-Type, Accept.
+6. Route publique GET /api/v1/ping → 200 `{ "message": "PharmaGest API", "data": {"version": "v1"} }`.
+7. Socle de test (`tests/TestCase.php` + trait `tests/Concerns/CreeDonnees.php`) avec les aides :
+   `creerPersonnel(role, actif=1)` (INSERT dans `personnel` avec `Hash::make`, un CIN unique),
+   `connecterEnTant(role)` (crée le personnel + `Sanctum::actingAs`), `creerCategorie()`,
+   `creerProduit(type, ordonnance, prix, seuil)`, `creerClient()`, `creerLot(id_produit, qte,
+   jours_avant_peremption)`. Elles utilisent `DB::table` ou les modèles quand ils existent.
+
+TESTS (fichier tests/Feature/Etape01SocleTest.php)
+- T1.1 GET /api/v1/ping → 200 et le JSON ci-dessus.
+- T1.2 La connexion à la base de test fonctionne : `information_schema.tables` de `pharmagest_test`
+  contient 17 tables de base + la vue `v_stock_faible`.
+- T1.3 La table `personal_access_tokens` existe ; les tables `users`, `sessions`, `cache`, `jobs`
+  n'existent pas.
+- T1.4 Requête OPTIONS /api/v1/ping avec l'en-tête Origin = FRONTEND_URL → l'en-tête
+  `Access-Control-Allow-Origin` est présent ; avec une autre origine, il est absent.
+- T1.5 `config('cache.default')` = 'file' et `config('database.default')` = 'mysql'.
+- T1.6 L'aide `creerPersonnel('PHARMACIEN')` crée une ligne dans `personnel` ET (grâce au déclencheur)
+  une ligne dans `pharmacien` ; idem pour les 3 autres rôles.
+CRITÈRE DE PASSAGE : T1.1 à T1.6 verts et `php artisan test` vert. Rapport d'étape, puis stop.
+
+==================================================================================
+## ÉTAPE 2 — Les modèles Eloquent
+==================================================================================
+Objectif : un modèle correctement configuré par table à clé simple.
+
+À faire (`php artisan make:model X`, SANS migration)
+1. Chaque modèle : `$table`, `$primaryKey`, `public $timestamps = false`, `$fillable` explicite
+   (jamais `$guarded = []`), `$casts` (dates, booléens `actif` et `ordonnance_obligatoire`, décimaux).
+2. `Personnel` : `$primaryKey = 'cin'`, `$incrementing = false`, `$keyType = 'string'`,
+   `mot_de_passe` dans `$hidden`. Relations vers les 4 sous-types.
+3. Modèles : Personnel, Administrateur, Pharmacien, Preparateur, GestionnaireStock (clé cin chaîne),
+   Client, Ordonnance, Commande, Facture, Categorie, Produit, Fournisseur, CommandeFournisseur,
+   LotStock, MouvementStock.
+4. Relations : Commande→client, pharmacien, ordonnance, facture ; Client→commandes, ordonnances ;
+   Produit→categorie, lots ; Categorie→produits ; LotStock→produit, commandeFournisseur,
+   mouvements ; MouvementStock→lot ; Ordonnance→client, pharmacien ;
+   CommandeFournisseur→fournisseur, produit ; Facture→commande.
+5. `ligne_commande` et `preparer` : PAS de modèle (clé composée) : on utilisera `DB::table`.
+
+TESTS (tests/Feature/Etape02ModelesTest.php)
+- T2.1 Pour chacun des 15 modèles : `Modele::query()->limit(1)->get()` s'exécute sans erreur.
+- T2.2 `Personnel` : clé `cin` de type chaîne ; `->toArray()` ne contient PAS `mot_de_passe` ;
+  `->actif` est un booléen.
+- T2.3 `Commande::with('client','pharmacien','ordonnance','facture')` fonctionne ; une commande
+  créée par l'aide a bien son client chargé.
+- T2.4 `Produit->categorie` et `Produit->lots` retournent les bons enregistrements.
+- T2.5 `Personnel::find($cin)->pharmacien` retourne la fiche du sous-type pour un pharmacien, et
+  `null` pour un préparateur.
+- T2.6 Écrire un champ hors `$fillable` (ex. `Client::create(['id_client'=>99])`) n'affecte pas la clé.
+CRITÈRE DE PASSAGE : T2.1 à T2.6 verts + tests précédents verts. Rapport, puis stop.
+
+==================================================================================
+## ÉTAPE 3 — Réponses JSON et gestion centralisée des erreurs
+==================================================================================
+Objectif : toutes les réponses, y compris les erreurs, ont le même format JSON français.
+
+À faire
+1. `app/Traits/ApiResponse.php` : `succes($data, $message, $code=200)` et
+   `erreur($message, $code, $errors=null)`.
+2. Gestion des exceptions (`bootstrap/app.php`, `withExceptions`) pour toutes les routes `api/*` :
+   - ValidationException → 422 `{message, errors}` ;
+   - AuthenticationException → 401 « Non authentifié » ; AuthorizationException → 403 ;
+   - ModelNotFoundException et NotFoundHttpException → 404 « Ressource introuvable » (JSON, jamais HTML) ;
+   - MethodNotAllowedHttpException → 405 JSON ; ThrottleRequestsException → 429 JSON ;
+   - QueryException : SQLSTATE 45000 (déclencheur) → 422 avec le MESSAGE EXACT du déclencheur ;
+     code MySQL 3819 (CHECK) → 422 « Une règle de contrôle de la base est violée » ;
+     SQLSTATE 23000 (doublon, clé étrangère) → 422 « Doublon ou référence invalide » ;
+     toute autre erreur → 500 « Erreur interne » SANS jamais afficher de SQL.
+3. Les API Resources enveloppent `data` ; les listes paginées renvoient `data` + `meta`
+   (page, par_page, total, derniere_page).
+
+TESTS (tests/Feature/Etape03ErreursTest.php ; chaque test déclare sa propre route temporaire
+avec `Route::middleware('api')->...` dans le test, pas dans le code de l'application)
+- T3.1 Route qui valide un champ requis absent → 422, JSON contenant `message` et `errors.champ`.
+- T3.2 GET /api/v1/route-inconnue → 404, `Content-Type` JSON, message « Ressource introuvable ».
+- T3.3 Route protégée `auth:sanctum` sans jeton → 401 JSON « Non authentifié ».
+- T3.4 Route qui exécute un UPDATE de rôle sur un personnel (déclencheur) → 422 et message exact
+  « Changement de role : creer un nouveau compte ».
+- T3.5 Route qui insère un produit avec `prix_vente` négatif (CHECK) → 422 « Une règle de contrôle… ».
+- T3.6 Route qui insère deux personnels de même e-mail (doublon) → 422 « Doublon ou référence invalide ».
+- T3.7 Route qui lance une requête SQL invalide → 500, et le corps NE CONTIENT PAS « SQLSTATE ».
+- T3.8 POST sur une route GET → 405 JSON.
+- T3.9 Une liste paginée de test renvoie `data` et `meta.total`.
+CRITÈRE DE PASSAGE : T3.1 à T3.9 verts + précédents verts. Rapport, puis stop.
+
+==================================================================================
+## ÉTAPE 4 — Authentification (Sanctum)
+==================================================================================
+Objectif : connexion, déconnexion, utilisateur courant.
+
+À faire
+1. `Personnel` : `HasApiTokens`, `Authenticatable`, `getAuthPassword()` retourne `mot_de_passe`.
+2. `AuthController` (login, logout, me) + `LoginRequest` (email_personnel, mot_de_passe requis).
+3. POST /api/v1/login : cherche par `email_personnel`, `Hash::check` ; mauvais identifiants → 401
+   « Identifiants incorrects » (même message si l'e-mail n'existe pas) ; `actif` = 0 → 403
+   « Compte désactivé » ; sinon crée un jeton et renvoie `{token, utilisateur}` (PersonnelResource :
+   cin, nom, prénom, email, role, actif ; jamais le mot de passe).
+4. POST /api/v1/logout (supprime le jeton courant) et GET /api/v1/me : routes `auth:sanctum`.
+5. Middleware `CompteActif` (alias `compte.actif`) : un compte désactivé qui possède déjà un jeton
+   reçoit 403 « Compte désactivé » sur toute route protégée.
+
+TESTS (tests/Feature/Etape04AuthTest.php)
+- T4.1 Login correct d'un pharmacien → 200, `data.token` non vide, `data.utilisateur.role` =
+  PHARMACIEN, aucune clé `mot_de_passe`.
+- T4.2 Mauvais mot de passe → 401 « Identifiants incorrects ».
+- T4.3 E-mail inconnu → 401, même message exact que T4.2.
+- T4.4 Compte `actif` = 0 avec bon mot de passe → 403 « Compte désactivé ».
+- T4.5 Champs manquants → 422 avec `errors.email_personnel` et `errors.mot_de_passe`.
+- T4.6 GET /me avec le jeton obtenu → 200, bon cin ; sans jeton → 401.
+- T4.7 Après logout, le même jeton → 401 sur /me.
+- T4.8 Un jeton valide dont le compte est ensuite désactivé → 403 sur /me.
+- T4.9 Le jeton est bien enregistré dans `personal_access_tokens` (tokenable_id = cin).
+CRITÈRE DE PASSAGE : T4.1 à T4.9 verts + précédents verts. Rapport, puis stop.
+
+==================================================================================
+## ÉTAPE 5 — Rôles et groupes de routes
+==================================================================================
+Objectif : chaque route n'est accessible qu'aux rôles autorisés.
+
+À faire
+1. `CheckRole` : `handle($request, $next, ...$roles)` ; 403 « Accès refusé pour votre rôle » si le
+   rôle de l'utilisateur n'est pas dans la liste. Alias `role` (et `compte.actif`) dans bootstrap/app.php.
+2. `routes/api.php` : groupe `auth:sanctum` + `compte.actif`, avec des sous-groupes :
+   `role:ADMINISTRATEUR`, `role:GESTIONNAIRE`, `role:PHARMACIEN`, `role:PREPARATEUR`,
+   `role:PHARMACIEN,PREPARATEUR` (consultation des commandes), `role:GESTIONNAIRE,PHARMACIEN`
+   (lecture du catalogue) et un groupe commun à tous les rôles (mon compte).
+3. Des routes de test provisoires GET /api/v1/_test/{admin|gestionnaire|pharmacien|preparateur|
+   consultation-commandes|catalogue|commun} renvoyant « ok » (à supprimer à l'étape 17).
+
+TESTS (tests/Feature/Etape05RolesTest.php, un test paramétré par route × rôle)
+- T5.1 /_test/admin : 200 pour ADMINISTRATEUR ; 403 pour les 3 autres.
+- T5.2 /_test/gestionnaire : 200 pour GESTIONNAIRE seul ; 403 pour les autres.
+- T5.3 /_test/pharmacien : 200 pour PHARMACIEN seul ; 403 pour les autres.
+- T5.4 /_test/preparateur : 200 pour PREPARATEUR seul ; 403 pour les autres.
+- T5.5 /_test/consultation-commandes : 200 pour PHARMACIEN et PREPARATEUR ; 403 pour ADMINISTRATEUR
+  et GESTIONNAIRE.
+- T5.6 /_test/catalogue : 200 pour GESTIONNAIRE et PHARMACIEN ; 403 pour les 2 autres.
+- T5.7 /_test/commun : 200 pour les 4 rôles.
+- T5.8 Toutes ces routes sans jeton → 401.
+- T5.9 Compte désactivé avec jeton → 403 sur toutes (message « Compte désactivé »).
+Montre dans le rapport le tableau 7 routes × 4 rôles (200/403).
+CRITÈRE DE PASSAGE : T5.1 à T5.9 verts + précédents verts. Rapport, puis stop.
+
+==================================================================================
+## ÉTAPE 6 — Mon compte (tous les rôles)
+==================================================================================
+Objectif : chaque membre gère uniquement son propre compte.
+
+À faire (MonCompteController, FormRequests, PersonnelResource)
+1. GET /api/v1/mon-compte.
+2. PUT /api/v1/mon-compte : modifie SEULEMENT email_personnel, tel_personnel, adresse_personnel,
+   date_naissance. Les autres champs envoyés (role, actif, cin, nom, date_creation) sont ignorés.
+   E-mail déjà utilisé par un autre membre → 422.
+3. PUT /api/v1/mon-compte/mot-de-passe : exige `ancien_mot_de_passe`, `nouveau_mot_de_passe`
+   (8 caractères minimum, différent de l'ancien), `nouveau_mot_de_passe_confirmation`. L'ancien est
+   vérifié avec `Hash::check` ; le nouveau est haché. Les autres jetons de l'utilisateur sont révoqués.
+
+TESTS (tests/Feature/Etape06MonCompteTest.php)
+- T6.1 GET /mon-compte → 200 avec ses données, sans mot de passe.
+- T6.2 PUT avec nouvel e-mail, téléphone, adresse, date de naissance → 200 et valeurs modifiées en base.
+- T6.3 PUT contenant aussi `role=ADMINISTRATEUR` et `actif=0` → 200 mais rôle et `actif` inchangés en base.
+- T6.4 E-mail déjà pris par un autre membre → 422 (`errors.email_personnel`).
+- T6.5 Changement de mot de passe avec mauvais ancien → 422, mot de passe inchangé.
+- T6.6 Confirmation différente → 422 ; nouveau mot de passe < 8 caractères → 422 ; nouveau identique
+  à l'ancien → 422.
+- T6.7 Changement correct → 200 ; `Hash::check(nouveau)` vrai en base ; l'ancien mot de passe ne
+  permet plus de se connecter ; le nouveau le permet.
+- T6.8 Sans jeton → 401 sur les 3 routes. Valable pour les 4 rôles (test paramétré).
+CRITÈRE DE PASSAGE : T6.1 à T6.8 verts + précédents verts. Rapport, puis stop.
+
+==================================================================================
+## ÉTAPE 7 — Administration du personnel (rôle ADMINISTRATEUR)
+==================================================================================
+Objectif : l'administrateur gère tous les comptes.
+
+À faire (PersonnelController + StorePersonnelRequest / UpdatePersonnelRequest)
+1. GET /api/v1/personnel (pagination 15 ; filtres `role`, `actif`, recherche `q` sur nom/prénom/cin) ;
+   GET /api/v1/personnel/{cin}.
+2. POST /api/v1/personnel : champs cin, nom_personnel, prenom_personnel, date_naissance, ville,
+   adresse_personnel (facultatif), tel_personnel, email_personnel (unique), mot_de_passe (8 min,
+   haché), role, et selon le rôle un champ de sous-type facultatif (date_nomination,
+   numero_inscription_ordre, numero_diplome, depot_affecte). Après l'INSERT, la base a créé la
+   fiche du sous-type : si le champ est fourni, fais un UPDATE de cette fiche (jamais un INSERT).
+3. PUT /api/v1/personnel/{cin} : modifie les informations, JAMAIS le rôle (un champ `role` est refusé
+   en 422 « Le rôle ne peut pas être modifié »).
+4. PATCH /api/v1/personnel/{cin}/activer et /desactiver. À la désactivation : révoque les jetons du
+   compte ; si la base refuse (dernier administrateur actif), renvoie 422 avec son message.
+5. PUT /api/v1/personnel/{cin}/reinitialiser-mot-de-passe : `nouveau_mot_de_passe` (+ confirmation),
+   SANS ancien mot de passe ; révoque les jetons du membre.
+6. Aucune route DELETE.
+
+TESTS (tests/Feature/Etape07PersonnelTest.php)
+- T7.1 Un non-administrateur (3 autres rôles) sur chaque route → 403.
+- T7.2 Création d'un membre de chaque rôle → 201 ; la ligne du sous-type existe en base ; le mot de
+  passe stocké est haché (≠ clair) ; avec le champ de sous-type fourni, il est enregistré.
+- T7.3 Création avec e-mail ou CIN déjà utilisé → 422 ; rôle invalide → 422 ; mot de passe court → 422.
+- T7.4 Liste : pagination (`meta.total`), filtre `role=PHARMACIEN` ne renvoie que des pharmaciens,
+  recherche `q`.
+- T7.5 PUT d'un membre : informations modifiées ; envoi de `role` → 422, rôle inchangé.
+- T7.6 Désactiver un pharmacien → 200 ; ses jetons sont supprimés ; sa connexion → 403 ; le réactiver →
+  il se reconnecte.
+- T7.7 Désactiver le DERNIER administrateur actif → 422 « Il doit rester au moins un administrateur
+  actif » ; avec deux administrateurs actifs, désactiver le premier → 200, puis désactiver le second → 422.
+- T7.8 Réinitialiser le mot de passe sans ancien → 200 ; connexion avec le nouveau OK, avec l'ancien KO.
+- T7.9 DELETE /personnel/{cin} → 405 ou 404 (la route n'existe pas).
+CRITÈRE DE PASSAGE : T7.1 à T7.9 verts + précédents verts. Rapport, puis stop.
+
+==================================================================================
+## ÉTAPE 8 — Référentiels du stock : catégories, produits, fournisseurs
+==================================================================================
+Objectif : le catalogue (écriture : GESTIONNAIRE ; lecture produits et catégories : aussi PHARMACIEN).
+
+À faire (pour chaque ressource : contrôleur `--api`, FormRequests Store/Update, Resource, routes)
+1. Categorie : libelle (unique, requis), description.
+2. Produit : nom_commercial, type_produit (MEDICAMENT|PARAPHARMACIE), forme, dosage, prix_achat ≥ 0,
+   prix_vente ≥ 0 (≥ prix_achat conseillé : avertissement non bloquant ignoré), seuil_alerte ≥ 0,
+   ordonnance_obligatoire (booléen), id_categorie (existante). Resource avec le libellé de la
+   catégorie. Liste paginée : recherche `q` (nom), filtres `id_categorie`, `type_produit`.
+3. Fournisseur : raison_sociale (requis), contact, tel_fournisseur, email_fournisseur, adresse_fournisseur.
+4. Suppression d'une ligne encore référencée → 422 « Élément utilisé : suppression impossible ».
+5. Cache du catalogue (liste des catégories et des fournisseurs) : `Cache::remember` 10 minutes,
+   invalidé à chaque création, modification ou suppression. Les produits ne sont PAS mis en cache.
+
+TESTS (tests/Feature/Etape08CatalogueTest.php)
+- T8.1 Droits : GESTIONNAIRE écrit (201/200) ; PHARMACIEN lit produits et catégories (200) mais
+  POST/PUT/DELETE → 403 ; PHARMACIEN sur /fournisseurs → 403 ; ADMINISTRATEUR et PREPARATEUR → 403 partout.
+- T8.2 Création catégorie → 201 ; libellé en doublon → 422.
+- T8.3 Création produit complet → 201 avec `categorie.libelle` ; `type_produit` invalide → 422 ;
+  `prix_vente` négatif → 422 ; catégorie inexistante → 422.
+- T8.4 Liste produits : pagination, `?q=para`, `?type_produit=PARAPHARMACIE`, `?id_categorie=`.
+- T8.5 PUT produit : changer `ordonnance_obligatoire` et `seuil_alerte` → 200 ; en base.
+- T8.6 DELETE d'une catégorie contenant des produits → 422 « Élément utilisé… » ; DELETE d'un produit
+  utilisé dans une ligne de commande → 422 ; DELETE d'un élément libre → 200.
+- T8.7 Fournisseur : CRUD complet → 201/200/200/200.
+- T8.8 Cache : GET /categories deux fois → la 2e ne fait aucune requête SQL (compteur `DB::listen`) ;
+  après un POST de catégorie, GET /categories contient la nouvelle catégorie.
+- T8.9 Sans jeton → 401 sur toutes les routes de l'étape.
+CRITÈRE DE PASSAGE : T8.1 à T8.9 verts + précédents verts. Rapport, puis stop.
+
+==================================================================================
+## ÉTAPE 9 — Approvisionnement : commandes fournisseurs, lots, mouvements (GESTIONNAIRE)
+==================================================================================
+Objectif : entrer du stock et suivre les mouvements.
+
+À faire
+1. CommandeFournisseurController : POST (id_fournisseur, id_produit, qte_commandee > 0, date_cmd_fourn,
+   date_livraison_prevue ; `cin_gestionnaire` = utilisateur connecté ; statut EN_COURS par défaut) ;
+   GET liste (filtre statut, fournisseur) et détail ; POST /commandes-fournisseurs/{id}/annuler :
+   passe à ANNULEE uniquement si EN_COURS (sinon 422).
+2. LotController : POST /lots (numero_lot, date_reception, date_peremption > date_reception,
+   qte_initiale > 0, id_produit, id_cmd_fourn facultatif ; `cin_gestionnaire` = utilisateur connecté).
+   NE PAS écrire `qte_actuelle`. GET /lots (filtres produit, `perime=1`, `bientot_perime=30` jours),
+   GET /lots/{id} (avec ses mouvements).
+3. MouvementController : GET liste (filtres lot, type, dates) ; POST mouvement MANUEL
+   (type_mouvement, qte_mouvement > 0, motif requis, id_lot ; `cin_gestionnaire` = utilisateur connecté,
+   jamais d'id_commande). Pas de PUT ni DELETE.
+4. GET /stocks-faibles : lit la vue `v_stock_faible`.
+
+TESTS (tests/Feature/Etape09ApprovisionnementTest.php)
+- T9.1 Droits : seul GESTIONNAIRE accède à ces routes ; les 3 autres rôles → 403.
+- T9.2 Création d'une commande fournisseur → 201, statut EN_COURS, `cin_gestionnaire` = utilisateur
+  (même si le corps envoie un autre CIN) ; qte 0 ou produit inexistant → 422.
+- T9.3 Réception d'un lot liée à la commande (qte 50) → 201 ; `lot_stock.qte_actuelle` = 50 ; un
+  mouvement ENTREE de 50 existe ; la commande fournisseur est LIVREE.
+- T9.4 Un 2e lot sur la même commande fournisseur → 422 « Commande fournisseur deja livree ou annulee ».
+- T9.5 Lot pour un autre produit que celui de la commande → 422 (« I5 : produit different… »).
+- T9.6 Annuler une commande fournisseur EN_COURS → 200 ; annuler une LIVREE → 422 ; réceptionner un lot
+  sur une commande ANNULEE → 422.
+- T9.7 Date de péremption ≤ date de réception → 422.
+- T9.8 Mouvement manuel SORTIE de 10 sur un lot de 50 → 201, `qte_actuelle` = 40 ; SORTIE de 100 → 422
+  « Stock insuffisant » et stock inchangé ; ENTREE manuelle → stock augmenté.
+- T9.9 PUT/DELETE sur un mouvement → 405/404 ; `id_commande` envoyé dans le corps est ignoré.
+- T9.10 Filtres lots : `perime=1` ne renvoie que les lots périmés ; `bientot_perime=30` ceux qui
+  périment dans 30 jours.
+- T9.11 /stocks-faibles : produit seuil 10 avec stock 5 → présent ; avec stock 50 → absent ; un lot
+  périmé ne compte pas dans le stock disponible.
+CRITÈRE DE PASSAGE : T9.1 à T9.11 verts + précédents verts. Rapport, puis stop.
+
+==================================================================================
+## ÉTAPE 10 — Clients et ordonnances (PHARMACIEN)
+==================================================================================
+Objectif : gérer les clients et vérifier les ordonnances.
+
+À faire
+1. ClientController : CRUD ; liste avec recherche `q` (nom, prénom, téléphone). Suppression d'un client
+   déjà utilisé (commande ou ordonnance) → 422.
+2. OrdonnanceController : POST (medecin_prescripteur, date_ordonnance ≤ aujourd'hui, id_client ;
+   statut EN_ATTENTE) ; GET liste (filtres client, statut) et détail ; PATCH /ordonnances/{id}/accepter
+   et /refuser (`cin_pharmacien` = utilisateur connecté ; seulement depuis EN_ATTENTE, sinon 422).
+   Pas de PUT ni DELETE.
+
+TESTS (tests/Feature/Etape10ClientsOrdonnancesTest.php)
+- T10.1 Droits : seul PHARMACIEN → 200/201 ; GESTIONNAIRE, PREPARATEUR, ADMINISTRATEUR → 403.
+- T10.2 CRUD client : création 201, nom manquant 422, modification 200, recherche `q` trouve par téléphone.
+- T10.3 DELETE d'un client sans historique → 200 ; avec une commande → 422.
+- T10.4 Création d'ordonnance → 201 statut EN_ATTENTE, `cin_pharmacien` vide ; date dans le futur → 422 ;
+  client inexistant → 422.
+- T10.5 Accepter → 200, statut ACCEPTEE, `cin_pharmacien` = utilisateur ; refuser une autre → REFUSEE.
+- T10.6 Accepter une ordonnance déjà ACCEPTEE ou REFUSEE → 422.
+- T10.7 Filtres de la liste : `statut=ACCEPTEE`, `id_client=`.
+- T10.8 PUT/DELETE d'une ordonnance → 405/404.
+CRITÈRE DE PASSAGE : T10.1 à T10.8 verts + précédents verts. Rapport, puis stop.
+
+==================================================================================
+## ÉTAPE 11 — Commandes : création, lignes, annulation
+==================================================================================
+Objectif : préparer une vente (écriture : PHARMACIEN ; consultation : PHARMACIEN et PREPARATEUR).
+
+À faire (CommandeController + CommandeResource)
+1. POST /commandes (id_client requis, id_ordonnance facultative) → statut EN_ATTENTE.
+2. GET /commandes (pagination, filtres `statut`, `id_client`, dates) ; GET /commandes/{id} : client, lignes
+   (avec nom du produit), ordonnance, facture, `montant_commande`, et le champ calculé
+   `ordonnance_requise` (vrai si au moins un produit de la commande a `ordonnance_obligatoire`).
+3. Lignes (avec `DB::table('ligne_commande')`) : POST /commandes/{id}/lignes (id_produit, qte_vendue > 0 ;
+   `prix_unitaire` = `prix_vente` du produit, copié par le backend, jamais lu du corps) ;
+   PUT /commandes/{id}/lignes/{id_produit} (quantité) ; DELETE /commandes/{id}/lignes/{id_produit}.
+   Un produit déjà présent → 422 « Produit déjà présent : modifier la quantité ».
+4. PATCH /commandes/{id}/ordonnance (id_ordonnance ou null) : rattache ou détache (EN_ATTENTE seulement).
+5. POST /commandes/{id}/annuler : EN_ATTENTE → ANNULEE ; sinon 422 avec le message de la base.
+
+TESTS (tests/Feature/Etape11CommandesTest.php)
+- T11.1 Droits : création, lignes, annulation → PHARMACIEN seul ; GET liste et détail → PHARMACIEN et
+  PREPARATEUR ; GESTIONNAIRE et ADMINISTRATEUR → 403.
+- T11.2 Création → 201, statut EN_ATTENTE, `montant_commande` = 0 ; client inexistant → 422.
+- T11.3 Ajout d'une ligne (produit à 10 DH, qte 2) → 201 ; `prix_unitaire` = 10 même si le corps envoie 1 ;
+  produit en double → 422 ; qte 0 → 422.
+- T11.4 Modifier la quantité → 200 ; supprimer la ligne → 200.
+- T11.5 Détail : `ordonnance_requise` = false pour des produits libres ; = true dès qu'un produit à
+  ordonnance est ajouté.
+- T11.6 Rattacher une ordonnance → 200 ; détacher (null) → 200 ; ordonnance d'un autre client → 422
+  (message « I3/I4 »).
+- T11.7 Annuler une commande EN_ATTENTE → 200, statut ANNULEE ; lui ajouter ensuite une ligne → 422
+  « Commande cloturee ».
+- T11.8 Filtres de la liste : `statut=EN_ATTENTE`, `id_client=`, pagination.
+- T11.9 Un PREPARATEUR peut lire une commande mais POST /commandes → 403.
+- T11.10 Rattacher une ordonnance ACCEPTÉE mais datée de plus de 3 mois → 422 « Ordonnance perimee (plus de
+  3 mois) » ; rattacher une ordonnance REFUSÉE ou EN_ATTENTE → 422 (« I3/I4 »).
+- T11.11 Ordonnance à usage unique : rattachée à une commande, elle ne peut pas l'être à une 2e commande
+  non annulée → 422 « Ordonnance deja utilisee par une autre commande » ; après annulation de la 1re
+  commande, le rattachement à la 2e réussit.
+CRITÈRE DE PASSAGE : T11.1 à T11.11 verts + précédents verts. Rapport, puis stop.
+
+==================================================================================
+## ÉTAPE 12 — Validation de la commande (sortie de stock)
+==================================================================================
+Objectif : valider une vente (PHARMACIEN).
+
+À faire
+1. POST /commandes/{id}/valider : dans une `DB::transaction`, verrouille la commande
+   (`lockForUpdate`), puis UPDATE `statut_commande`='VALIDEE', `cin_pharmacien` = utilisateur connecté.
+   Rien d'autre (ni montant, ni stock : la base s'en charge). Renvoie la commande mise à jour.
+2. Les erreurs de la base (pas de ligne, ordonnance manquante, stock insuffisant, transition interdite)
+   → 422 avec le message exact. Les contrôles « ordonnance refusée, périmée, déjà utilisée, autre client »
+   se déclenchent dès le rattachement (étape 11) ; la validation les revérifie.
+
+TESTS (tests/Feature/Etape12ValidationTest.php) — jeu de données : produit A libre à 10 DH (lot 20 unités),
+produit B à ordonnance obligatoire à 30 DH (lot 20 unités), un client, une ordonnance ACCEPTEE du client
+datée d'aujourd'hui.
+- T12.1 Droits : seul PHARMACIEN ; les 3 autres rôles → 403.
+- T12.2 Valider une commande EN_ATTENTE avec 2 × A → 200, statut VALIDEE, `montant_commande` = 20.00,
+  `cin_pharmacien` = utilisateur, stock du lot de A = 18, un mouvement SORTIE de 2 (motif « Vente »).
+- T12.3 Valider une commande sans aucune ligne → 422.
+- T12.4 Commande contenant B SANS ordonnance → 422 « Ordonnance obligatoire : au moins un produit de la
+  commande l'exige » ; statut reste EN_ATTENTE ; stock inchangé.
+- T12.5 Commande avec B et une ordonnance REFUSÉE ou EN_ATTENTE → 422 ; avec l'ordonnance d'un autre
+  client → 422.
+- T12.6 Commande avec B dont l'ordonnance acceptée a été rattachée valablement (étape 11) → la validation
+  réussit et l'ordonnance reste liée à cette commande.
+- T12.7 Deux commandes distinctes (une avec B + ordonnance 1, l'autre avec B + ordonnance 2) → les deux
+  validations réussissent ; chacune garde sa propre ordonnance.
+- T12.8 Commande avec B et l'ordonnance acceptée du bon client → 200, stock de B diminué.
+- T12.9 FEFO : produit avec deux lots (lot X périme dans 10 jours avec 3 unités, lot Y périme dans 60 jours
+  avec 10 unités), vente de 5 → X tombe à 0, Y à 8 ; deux mouvements SORTIE.
+- T12.10 Lot périmé ignoré : seul lot du produit périmé → 422 « Stock insuffisant ».
+- T12.11 Stock insuffisant (demande 25, stock 20) → 422, AUCUN stock modifié, statut EN_ATTENTE (annulation
+  complète).
+- T12.12 Valider deux fois la même commande → 2e appel 422 (« Transition de statut interdite »).
+- T12.13 Annuler une commande VALIDEE → 422 ; modifier ses lignes → 422.
+CRITÈRE DE PASSAGE : T12.1 à T12.13 verts + précédents verts. Rapport, puis stop.
+
+==================================================================================
+## ÉTAPE 13 — Préparation (PREPARATEUR)
+==================================================================================
+Objectif : le préparateur prépare chaque produit d'une commande validée.
+
+À faire
+1. GET /commandes-a-preparer : commandes VALIDEE (pagination) avec leurs lignes et, pour chaque ligne,
+   `prepare` (booléen) et le préparateur éventuel.
+2. POST /commandes/{id}/preparations (id_produit) : INSERT dans `preparer` via `DB::table`,
+   `cin_preparateur` = utilisateur connecté. Pas de PUT ni DELETE. Ne jamais modifier le statut :
+   la base passe la commande à PREPAREE quand toutes les lignes sont préparées.
+3. La réponse renvoie le nombre de lignes préparées sur le total et le statut courant de la commande.
+
+TESTS (tests/Feature/Etape13PreparationTest.php) — commande VALIDEE de 2 produits (A et C).
+- T13.1 Droits : seul PREPARATEUR (POST et /commandes-a-preparer) ; PHARMACIEN et autres → 403.
+- T13.2 /commandes-a-preparer contient la commande VALIDEE avec ses 2 lignes `prepare=false` ; une commande
+  EN_ATTENTE n'y figure pas.
+- T13.3 Préparer le produit A → 201 ; la commande reste VALIDEE ; réponse « 1/2 » ; `cin_preparateur` =
+  utilisateur.
+- T13.4 Préparer le produit C (dernier) → 201 ; la commande passe automatiquement à PREPAREE.
+- T13.5 Préparer un produit absent de la commande → 422 (I1).
+- T13.6 Préparer le même produit deux fois → 422 (doublon).
+- T13.7 Préparer une commande EN_ATTENTE → 422 « Preparation possible seulement pour une commande validee ».
+- T13.8 PUT/DELETE d'une préparation → 405/404.
+- T13.9 Deux préparateurs différents préparent A et C → chaque ligne garde son préparateur (CIF).
+CRITÈRE DE PASSAGE : T13.1 à T13.9 verts + précédents verts. Rapport, puis stop.
+
+==================================================================================
+## ÉTAPE 14 — Facturation, paiement et remise (PHARMACIEN)
+==================================================================================
+Objectif : facturer, encaisser, remettre la commande. Utilise un service `FactureService`.
+
+À faire
+1. POST /commandes/{id}/facture (aucun montant dans le corps) : le BACKEND calcule `montant_ht` (= montant
+   de la commande), `tva` (20 % des lignes PARAPHARMACIE, 0 % MEDICAMENT, arrondie à 2 décimales),
+   `montant_ttc` = HT + TVA, `numero_facture` unique (FAC-AAAA-00001, incrémenté), `date_emission` =
+   aujourd'hui, statut EN_ATTENTE.
+2. PATCH /factures/{id}/payer (mode_paiement : ESPECES|CARTE|CHEQUE, requis) → statut PAYEE.
+3. GET /factures (filtres statut, dates, numéro) et GET /factures/{id} avec la commande et le client.
+   Pas de DELETE.
+4. POST /commandes/{id}/remettre : UPDATE `statut_commande`='REMISE', `cin_pharmacien_remise` =
+   utilisateur connecté. La base exige PREPAREE + facture PAYEE et renseigne `date_remise`.
+
+TESTS (tests/Feature/Etape14FacturationRemiseTest.php)
+- T14.1 Droits : seul PHARMACIEN ; les 3 autres rôles → 403.
+- T14.2 Facturer une commande EN_ATTENTE → 422 « I2 : commande non validee ».
+- T14.3 Commande validée de 2 médicaments à 10 DH → facture HT 20.00, TVA 0.00, TTC 20.00, statut
+  EN_ATTENTE, numéro FAC-AAAA-00001.
+- T14.4 Commande validée contenant 1 parapharmacie à 100 DH + 1 médicament à 10 DH → HT 110.00,
+  TVA 20.00, TTC 130.00.
+- T14.5 Facturer deux fois la même commande → 422 (doublon).
+- T14.6 Numéros consécutifs pour deux factures (00001 puis 00002), uniques.
+- T14.7 Payer sans `mode_paiement` → 422 ; avec un mode invalide → 422 ; avec CARTE → 200, PAYEE.
+- T14.8 Montants non modifiables : toute tentative de modification directe (test via DB) → 422/erreur base
+  « Facture : montants non modifiables ».
+- T14.9 Remettre avant la préparation (commande VALIDEE) → 422 « Transition de statut interdite ».
+- T14.10 Remettre une commande PREPAREE dont la facture est EN_ATTENTE (non payée) ou absente → 422
+  « Remise impossible : facture payee requise ».
+- T14.11 Remettre une commande PREPAREE avec facture PAYEE → 200, statut REMISE, `date_remise` renseignée,
+  `cin_pharmacien_remise` = utilisateur.
+- T14.12 Une 2e remise → 422 ; changer le statut d'une commande REMISE → 422.
+- T14.13 Liste des factures : filtres `statut=PAYEE` et dates.
+CRITÈRE DE PASSAGE : T14.1 à T14.13 verts + précédents verts. Rapport, puis stop.
+
+==================================================================================
+## ÉTAPE 15 — Seeders et scénarios complets de bout en bout
+==================================================================================
+Objectif : des données de démonstration et la preuve que tout le flux fonctionne.
+
+À faire
+1. Seeders : un compte par rôle (mots de passe de démonstration listés dans le README), 3 catégories,
+   8 produits (dont 2 à ordonnance obligatoire et 2 de parapharmacie), commandes fournisseurs et lots avec
+   des dates de péremption variées (dont un proche et un périmé), 5 clients, 2 ordonnances acceptées.
+   Les seeders passent par la base comme l'application (lots via `lot_stock`, jamais de `qte_actuelle`).
+2. Les seeders sont rejouables (`php artisan db:seed` sur une base vide, après import du script SQL).
+
+TESTS (tests/Feature/Etape15ScenariosTest.php)
+- T15.1 SCÉNARIO A (vente libre) : un pharmacien crée un client, crée une commande, ajoute 2 lignes,
+  valide ; un préparateur prépare tout (→ PREPAREE) ; le pharmacien facture, encaisse, remet (→ REMISE).
+  Vérifie à chaque étape le statut, le stock final et la facture.
+- T15.2 SCÉNARIO B (ordonnance) : produit à ordonnance : validation refusée sans ordonnance ; enregistrement
+  et acceptation de l'ordonnance ; rattachement ; validation OK ; tout le reste du flux jusqu'à REMISE ; le
+  rattachement de la même ordonnance à une 2e commande est refusé.
+- T15.3 SCÉNARIO C (annulation) : commande EN_ATTENTE annulée ; commande validée non annulable ; ordonnance
+  libérée par l'annulation.
+- T15.4 SCÉNARIO D (approvisionnement) : stock faible détecté → commande fournisseur → réception du lot →
+  le produit sort de /stocks-faibles ; mouvement manuel de casse.
+- T15.5 SCÉNARIO E (comptes) : l'administrateur crée un pharmacien ; celui-ci se connecte, change son mot de
+  passe, est désactivé puis refusé ; le dernier administrateur reste protégé.
+- T15.6 Matrice de droits globale : un test paramétré parcourt TOUTES les routes réelles (`Route::getRoutes()`)
+  et vérifie qu'aucune route métier ne répond 200 à un rôle non autorisé (liste attendue dans le test).
+- T15.7 `php artisan db:seed` sur une base de test fraîche s'exécute sans erreur ; les 4 comptes de démo se
+  connectent.
+CRITÈRE DE PASSAGE : T15.1 à T15.7 verts + précédents verts. Rapport, puis stop.
+
+==================================================================================
+## ÉTAPE 16 — Architecture et sécurité : limitation de débit, journaux, performances
+==================================================================================
+Objectif : durcir l'API (sans la compliquer).
+
+À faire
+1. Limitation de débit : POST /login limité à 5 tentatives par minute et par adresse IP + e-mail ; le reste
+   de l'API à 60 requêtes par minute et par utilisateur ; dépassement → 429 JSON en français.
+2. En-têtes de sécurité (X-Content-Type-Options, X-Frame-Options) via un middleware ; jamais de trace
+   d'erreur ni de SQL dans les réponses (APP_DEBUG=false hors développement).
+3. Journaux : un canal `metier` (fichier journalier) où l'on écrit validation, remise, désactivation de
+   compte, réinitialisation de mot de passe et échec de connexion (CIN ou e-mail, date, IP ; jamais de mot
+   de passe).
+4. Performances : relations chargées avec `with()` (aucune requête en boucle sur les listes), pagination
+   partout, index sur les colonnes de recherche si absents (via le script SQL, pas de migration).
+5. Le cache reste limité au catalogue (étape 8) ; jamais sur le stock, les commandes, ordonnances, factures.
+
+TESTS (tests/Feature/Etape16ArchitectureTest.php)
+- T16.1 6 tentatives de connexion erronées en une minute → la 6e répond 429 JSON ; une connexion correcte
+  d'un autre e-mail reste possible.
+- T16.2 Une réponse d'API contient `X-Content-Type-Options: nosniff`.
+- T16.3 Une erreur 500 provoquée ne contient ni « SQLSTATE » ni chemin de fichier.
+- T16.4 Validation d'une commande, désactivation d'un compte et échec de connexion écrivent une ligne dans le
+  journal `metier` ; aucune ligne ne contient de mot de passe.
+- T16.5 GET /commandes?per_page=15 avec 15 commandes ayant chacune client et lignes : le nombre de requêtes
+  SQL (`DB::listen`) ne dépasse pas une constante (pas de N+1) — valeur choisie et justifiée dans le rapport.
+- T16.6 Les routes de lecture du stock, des commandes et des factures ne passent jamais par le cache
+  (modifier le stock en base → la lecture suivante le reflète immédiatement).
+CRITÈRE DE PASSAGE : T16.1 à T16.6 verts + précédents verts. Rapport, puis stop.
+
+==================================================================================
+## ÉTAPE 17 — Documentation, nettoyage et validation finale du backend
+==================================================================================
+Objectif : un backend propre, documenté, prêt à être utilisé par React.
+
+À faire
+1. Supprime les routes provisoires `/_test/*` (étape 5) et tout code mort ; `php artisan route:list` ne doit
+   plus contenir de `_test`.
+2. README : installation, `.env` (dont `DB_CONNECTION=mysql`), import du script SQL, comptes de démonstration,
+   commande de démarrage, lancement des tests.
+3. Document des routes (un fichier `docs/API.md`) : pour CHAQUE route : méthode, URL, rôle autorisé, corps JSON
+   attendu, réponse de succès, erreurs possibles, avec un exemple JSON.
+4. Collection Postman exportée (`docs/PharmaGest.postman_collection.json`) avec une variable `{{token}}` et un
+   dossier par rôle.
+5. Section « Limites connues » : pas de retour de médicaments ; une commande fournisseur = un produit = un
+   lot ; l'ordonnance ne liste pas les produits ; paiement sans passerelle en ligne.
+6. Note pour le frontend React : liste des messages d'erreur de la base et du code HTTP associé, à afficher
+   tels quels à l'utilisateur.
+
+TESTS (tests/Feature/Etape17FinaleTest.php + vérifications)
+- T17.1 `php artisan route:list --json` : aucune route dont l'URL contient `_test`.
+- T17.2 Chaque route de `route:list` est documentée dans `docs/API.md` (le test compare les deux listes).
+- T17.3 La collection Postman est un JSON valide et contient autant de requêtes que de routes métier.
+- T17.4 Un test « bout en bout final » rejoue le scénario A de l'étape 15 uniquement avec les routes
+  documentées.
+- T17.5 `php artisan test` complet : TOUS les tests des étapes 1 à 17 sont verts ; fournis le nombre total
+  de tests et d'assertions.
+- T17.6 Aucun secret versionné : `.env` est dans `.gitignore`, `.env.example` est à jour.
+CRITÈRE DE PASSAGE : T17.1 à T17.6 verts. Rapport final : « BACKEND VALIDÉ ». Le travail sur le frontend
+React peut alors commencer, dans une conversation séparée, à partir de `docs/API.md` et de la collection
+Postman.

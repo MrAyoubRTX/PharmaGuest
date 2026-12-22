@@ -1,0 +1,339 @@
+/* Graphiques du tableau de bord (composants/Graphiques.jsx).
+   Une seule couleur de données (--graphique) et un gris pour le complément. */
+
+.graphique {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+}
+
+/* ---------- Barres horizontales ---------- */
+.barres {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.barre-ligne {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr) 96px;
+  align-items: center;
+  gap: var(--esp-3);
+  font-size: var(--taille-s);
+}
+
+.barre-libelle {
+  color: var(--texte-secondaire);
+}
+
+.barre-valeur {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.barre-piste {
+  display: flex;
+  gap: 2px; /* espace entre deux segments empilés */
+  height: 10px;
+  border-radius: 4px;
+  background: var(--graphique-grille);
+  overflow: hidden;
+}
+
+.barre-remplissage {
+  height: 100%;
+  border-radius: 4px;
+  background: var(--graphique);
+  transition: width var(--transition-lente);
+}
+
+.barre-remplissage-neutre {
+  background: var(--graphique-neutre);
+}
+
+/* ---------- Légende ---------- */
+.legende {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-4);
+  font-size: var(--taille-xs);
+  color: var(--texte-secondaire);
+}
+
+.legende-element {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legende-pastille {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--graphique);
+}
+
+.legende-pastille-neutre {
+  background: var(--graphique-neutre);
+}
+
+/* ---------- Colonnes dans le temps ---------- */
+.colonnes-zone {
+  display: flex;
+  gap: var(--esp-2);
+}
+
+/* Valeurs de l'axe : maximum en haut, zéro en bas */
+.colonnes-axe {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 180px;
+  font-size: 11px;
+  color: var(--texte-discret);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.colonnes {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  min-width: 0;
+  border-top: 1px dashed var(--graphique-grille);
+}
+
+.colonne {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  outline: none;
+}
+
+.colonne-piste {
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  max-width: 36px;
+  height: 180px;
+  border-bottom: 1px solid var(--bordure-forte);
+}
+
+.colonne-barre {
+  width: 100%;
+  min-height: 0;
+  border-radius: 4px 4px 0 0;
+  background: var(--graphique);
+  transition: height var(--transition-lente), opacity var(--transition);
+}
+
+.colonne:hover .colonne-barre,
+.colonne:focus-visible .colonne-barre {
+  opacity: 0.75;
+}
+
+.colonne-libelle {
+  height: 18px;
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--texte-discret);
+  white-space: nowrap;
+}
+
+/* Bulle d'information au survol ou au clavier */
+.colonne-bulle {
+  position: absolute;
+  z-index: 2;
+  bottom: calc(100% - 8px);
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 10px;
+  border-radius: var(--rayon);
+  background: var(--texte);
+  color: #fff;
+  font-size: var(--taille-xs);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.colonne:hover .colonne-bulle,
+.colonne:focus-visible .colonne-bulle {
+  display: flex;
+}
+
+/* ---------- Tableau des données (repliable) ---------- */
+.graphique-donnees summary {
+  width: fit-content;
+  font-size: var(--taille-xs);
+  color: var(--texte-secondaire);
+  cursor: pointer;
+}
+
+.graphique-donnees summary:hover {
+  color: var(--texte);
+}
+
+.graphique-donnees .tableau-conteneur {
+  margin-top: var(--esp-2);
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+}
+
+@media (max-width: 600px) {
+  .barre-ligne {
+    grid-template-columns: 96px minmax(0, 1fr) 80px;
+  }
+
+  .colonnes {
+    gap: 2px;
+  }
+}
+
+/* ---------- Tableau de bord administrateur ---------- */
+.grille-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--esp-5);
+}
+
+.panneau-sous-titre {
+  margin-top: 2px;
+}
+
+.filtres-graphique {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+}
+
+.resume-periode {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-8);
+  margin-bottom: var(--esp-5);
+}
+
+.resume-periode > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--taille-s);
+}
+
+.resume-periode strong {
+  font-size: var(--taille-xl);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.titre-icone {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-2);
+}
+
+.titre-icone svg {
+  width: 16px;
+  height: 16px;
+  color: var(--texte-secondaire);
+  stroke-width: 1.75;
+}
+
+/* Listes d'activité récente */
+.activite {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.activite li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-3);
+  padding: 12px var(--esp-5);
+  border-bottom: 1px solid var(--bordure);
+}
+
+.activite li:last-child {
+  border-bottom: none;
+}
+
+.activite-lien {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  color: inherit;
+}
+
+a.activite-lien:hover .activite-principal {
+  color: var(--primaire);
+}
+
+.activite-principal {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color var(--transition);
+}
+
+.activite-secondaire {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--taille-xs);
+  color: var(--texte-secondaire);
+}
+
+.activite-secondaire svg {
+  width: 12px;
+  height: 12px;
+}
+
+.texte-petit {
+  flex-shrink: 0;
+  font-size: var(--taille-xs);
+}
+
+.note-admin {
+  font-size: var(--taille-xs);
+}
+
+@media (max-width: 1100px) {
+  .grille-3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Cartes statistiques sur téléphone : deux par ligne, plus compactes */
+@media (max-width: 600px) {
+  .cartes-stat {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--esp-3);
+  }
+
+  .carte-stat {
+    padding: var(--esp-3) var(--esp-4);
+  }
+
+  .carte-stat-icone {
+    display: none;
+  }
+
+  .carte-stat-valeur {
+    font-size: 22px;
+  }
+}

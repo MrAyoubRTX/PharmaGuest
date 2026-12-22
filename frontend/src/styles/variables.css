@@ -1,0 +1,75 @@
+/* Variables du système de design PharmaGest.
+   Modifier une valeur ici la change dans toute l'application. */
+:root {
+  /* Couleur principale : vert médical */
+  --primaire: #0b7a5c;
+  --primaire-fonce: #08604a;
+  --primaire-clair: #e7f4ef;
+  --primaire-bordure: #bfe0d3;
+
+  /* Fonds et surfaces */
+  --fond: #f5f5f7;
+  --surface: #ffffff;
+  --surface-douce: #fafafb;
+  --survol: #f0f0f3;
+
+  /* Textes */
+  --texte: #1d1d1f;
+  --texte-secondaire: #6e6e73;
+  --texte-discret: #8e8e93;
+
+  /* Bordures */
+  --bordure: #e8e8ed;
+  --bordure-forte: #d2d2d7;
+
+  /* États */
+  --succes: #1f7a4d;
+  --succes-fond: #e8f5ee;
+  --alerte: #96600f;
+  --alerte-fond: #fdf3e2;
+  --danger: #c0352b;
+  --danger-fonce: #9c2a22;
+  --danger-fond: #fdeceb;
+  --info: #3a5f86;
+  --info-fond: #edf3f9;
+
+  /* Graphiques : une seule teinte de données + un gris pour le complément */
+  --graphique: var(--primaire);
+  --graphique-neutre: #c7c7cc;
+  --graphique-grille: #ececf0;
+
+  /* Typographie : police système Apple si disponible, sinon Inter */
+  --police: -apple-system, BlinkMacSystemFont, 'Inter Variable', 'Inter', 'Segoe UI', system-ui, sans-serif;
+  --taille-xs: 12px;
+  --taille-s: 13px;
+  --taille-m: 14px;
+  --taille-l: 16px;
+  --taille-xl: 20px;
+  --taille-xxl: 26px;
+
+  /* Espacements (multiples de 4) */
+  --esp-1: 4px;
+  --esp-2: 8px;
+  --esp-3: 12px;
+  --esp-4: 16px;
+  --esp-5: 20px;
+  --esp-6: 24px;
+  --esp-8: 32px;
+
+  /* Formes */
+  --rayon: 8px;
+  --rayon-l: 12px;
+  --rayon-xl: 16px;
+  --ombre: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --ombre-carte: 0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.03);
+  --ombre-l: 0 12px 32px rgba(0, 0, 0, 0.12);
+
+  /* Animations : courtes et discrètes */
+  --transition: 150ms ease;
+  --transition-lente: 220ms ease;
+
+  /* Mise en page */
+  --largeur-menu: 240px;
+  --hauteur-entete: 56px;
+  --largeur-contenu: 1280px;
+}

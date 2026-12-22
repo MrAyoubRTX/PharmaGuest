@@ -1,0 +1,315 @@
+/* Structure de l'application : barre latérale, en-tête, contenu. */
+.app {
+  display: grid;
+  grid-template-columns: var(--largeur-menu) minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+/* ---------- Barre latérale ---------- */
+.menu {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border-right: 1px solid var(--bordure);
+  overflow-y: auto;
+}
+
+.menu-marque {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--hauteur-entete);
+  padding: 0 var(--esp-5);
+  font-size: var(--taille-l);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--texte);
+}
+
+.menu-marque:hover {
+  color: var(--texte);
+}
+
+.menu-logo {
+  width: 26px;
+  height: 26px;
+}
+
+.menu-nav {
+  flex: 1;
+  padding: var(--esp-2) var(--esp-3) var(--esp-4);
+}
+
+.menu-groupe {
+  margin-bottom: var(--esp-4);
+}
+
+.menu-titre {
+  padding: 0 10px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--texte-discret);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* Lien du menu : icône + texte sur une ligne */
+.menu-lien {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: var(--rayon);
+  color: var(--texte-secondaire);
+  font-size: var(--taille-m);
+  transition: background var(--transition), color var(--transition);
+}
+
+.menu-lien svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  stroke-width: 1.75;
+}
+
+.menu-lien:hover {
+  background: var(--survol);
+  color: var(--texte);
+}
+
+.menu-lien.active {
+  background: var(--primaire-clair);
+  color: var(--primaire-fonce);
+  font-weight: 500;
+}
+
+.menu-lien.active svg {
+  color: var(--primaire);
+}
+
+.menu-pied {
+  padding: var(--esp-3) var(--esp-5);
+  border-top: 1px solid var(--bordure);
+  font-size: var(--taille-xs);
+  color: var(--texte-discret);
+}
+
+/* Voile derrière le menu ouvert sur petit écran (caché sur ordinateur) */
+.menu-voile {
+  display: none;
+}
+
+/* ---------- Zone principale ---------- */
+.principal {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.entete {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-4);
+  height: var(--hauteur-entete);
+  padding: 0 var(--esp-8);
+  background: rgba(255, 255, 255, 0.92);
+  border-bottom: 1px solid var(--bordure);
+}
+
+.entete-gauche {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+}
+
+.entete-role {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--survol);
+  font-size: var(--taille-xs);
+  font-weight: 500;
+  color: var(--texte-secondaire);
+}
+
+.entete-utilisateur {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+}
+
+.entete-compte {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 10px 4px 4px;
+  border-radius: 999px;
+  color: var(--texte);
+  font-size: var(--taille-s);
+  font-weight: 500;
+  transition: background var(--transition);
+}
+
+.entete-compte:hover {
+  background: var(--survol);
+  color: var(--texte);
+}
+
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--primaire-clair);
+  color: var(--primaire-fonce);
+  font-size: var(--taille-xs);
+  font-weight: 600;
+}
+
+.entete .bouton-menu {
+  display: none;
+}
+
+.contenu {
+  width: 100%;
+  max-width: var(--largeur-contenu);
+  margin: 0 auto;
+  padding: var(--esp-8);
+}
+
+/* ---------- En-tête de page ---------- */
+.page-entete {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--esp-4);
+  margin-bottom: var(--esp-6);
+}
+
+.page-entete p {
+  margin-top: 6px;
+  color: var(--texte-secondaire);
+}
+
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+  flex-shrink: 0;
+}
+
+.fil {
+  margin-bottom: var(--esp-2);
+  font-size: var(--taille-s);
+  color: var(--texte-secondaire);
+}
+
+/* ---------- Grilles de contenu ---------- */
+.grille-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--esp-5);
+}
+
+.grille-principale {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--esp-5);
+  align-items: start;
+}
+
+.pile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-5);
+}
+
+/* ---------- Tablette ---------- */
+@media (max-width: 1100px) {
+  .entete,
+  .contenu {
+    padding-left: var(--esp-6);
+    padding-right: var(--esp-6);
+  }
+}
+
+/* ---------- Écrans étroits : le menu devient un tiroir ---------- */
+@media (max-width: 960px) {
+  .app {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .menu {
+    position: fixed;
+    z-index: 30;
+    left: 0;
+    width: var(--largeur-menu);
+    transform: translateX(-100%);
+    transition: transform var(--transition-lente);
+  }
+
+  .menu.ouvert {
+    transform: none;
+    box-shadow: var(--ombre-l);
+  }
+
+  .menu-voile {
+    position: fixed;
+    z-index: 25;
+    inset: 0;
+    display: block;
+    border: 0;
+    background: rgba(0, 0, 0, 0.25);
+    animation: fondu var(--transition) backwards;
+  }
+
+  .entete .bouton-menu {
+    display: inline-flex;
+  }
+
+  .grille-2,
+  .grille-principale {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .page-entete {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* ---------- Mobile ---------- */
+@media (max-width: 600px) {
+  .entete,
+  .contenu {
+    padding-left: var(--esp-4);
+    padding-right: var(--esp-4);
+  }
+
+  .contenu {
+    padding-top: var(--esp-5);
+  }
+
+  /* L'en-tête ne garde que le menu, l'avatar et la déconnexion. */
+  .entete-role,
+  .entete-nom,
+  .texte-bouton {
+    display: none;
+  }
+
+  h1 {
+    font-size: 22px;
+  }
+}
